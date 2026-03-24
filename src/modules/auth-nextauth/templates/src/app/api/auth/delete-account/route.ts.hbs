@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { validateCsrfToken } from "@/lib/csrf";
+
+export async function DELETE(request: Request) {
+  try {
+    // CSRF protection
+    const csrfValid = await validateCsrfToken(request);
+    if (!csrfValid) {
+      return NextResponse.json(
+        { error: "Invalid CSRF token" },
+        { status: 403 }
+      );
+    }
+
+    // Rate limiting
+    const ip = getClientIp(request);
+    const { success } = await rateLimit(`delete-account:${ip}`, {
+      limit: 3,
+      windowSeconds: 300,
+    });
+    if (!success) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 }
+      );
+    }
+
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const userId = session.user.id;
+
+    {{#ifModule "billing-stripe"}}
+    // Cancel any active Stripe subscriptions before deleting user data
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { stripeCustomerId: true },
+    });
+
+    if (user?.stripeCustomerId) {
+      try {
+        const { getStripe } = await import("@/lib/stripe");
+        const stripe = getStripe();
+
+        // List all active subscriptions for this customer
+        const subscriptions = await stripe.subscriptions.list({
+          customer: user.stripeCustomerId,
+          status: "active",
+        });
+
+        // Cancel each active subscription
+        for (const subscription of subscriptions.data) {
+          await stripe.subscriptions.cancel(subscription.id);
+        }
+
+        // Also cancel any trialing subscriptions
+        const trialingSubscriptions = await stripe.subscriptions.list({
+          customer: user.stripeCustomerId,
+          status: "trialing",
+        });
+
+        for (const subscription of trialingSubscriptions.data) {
+          await stripe.subscriptions.cancel(subscription.id);
+        }
+      } catch (stripeError) {
+        console.error("Failed to cancel Stripe subscriptions:", stripeError);
+        // Continue with account deletion even if Stripe cancellation fails
+        // The webhook handler or Stripe's own retry logic will handle cleanup
+      }
+    }
+    {{/ifModule}}
+
+    // Delete all related data and the user in a transaction
+    await prisma.$transaction([
+      // Delete sessions
+      prisma.session.deleteMany({ where: { userId } }),
+      // Delete accounts (OAuth links)
+      prisma.account.deleteMany({ where: { userId } }),
+      // Delete the user (cascades where configured)
+      prisma.user.delete({ where: { id: userId } }),
+    ]);
+
+    return NextResponse.json({
+      message: "Account deleted successfully",
+    });
+  } catch (error) {
+    console.error("Delete account error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
+}

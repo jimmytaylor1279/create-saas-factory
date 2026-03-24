@@ -1,0 +1,134 @@
+import {
+  Body,
+  Container,
+  Head,
+  Heading,
+  Hr,
+  Html,
+  Preview,
+  Section,
+  Text,
+  Row,
+  Column,
+} from "@react-email/components";
+
+interface InvoiceEmailProps {
+  name: string;
+  invoiceNumber: string;
+  amount: string;
+  date: string;
+  planName: string;
+}
+
+export default function InvoiceEmail({
+  name = "there",
+  invoiceNumber = "INV-001",
+  amount = "$29.00",
+  date = "March 1, 2026",
+  planName = "Pro",
+}: InvoiceEmailProps) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Your {{projectName}} invoice</Preview>
+      <Body style={main}>
+        <Container style={container}>
+          <Heading style={h1}>Invoice #{invoiceNumber}</Heading>
+          <Text style={text}>Hi {name},</Text>
+          <Text style={text}>
+            Thank you for your payment. Here&apos;s a summary of your invoice:
+          </Text>
+          <Section style={invoiceBox}>
+            <Row>
+              <Column style={invoiceLabel}>Plan</Column>
+              <Column style={invoiceValue}>{planName}</Column>
+            </Row>
+            <Row>
+              <Column style={invoiceLabel}>Date</Column>
+              <Column style={invoiceValue}>{date}</Column>
+            </Row>
+            <Hr style={invoiceHr} />
+            <Row>
+              <Column style={invoiceLabel}>
+                <strong>Total</strong>
+              </Column>
+              <Column style={invoiceValue}>
+                <strong>{amount}</strong>
+              </Column>
+            </Row>
+          </Section>
+          <Text style={text}>
+            You can view and manage your billing details in your account settings.
+          </Text>
+          <Hr style={hr} />
+          <Text style={footer}>
+            &copy; {{year}} {{projectName}}. All rights reserved.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+const main = {
+  backgroundColor: "#f6f9fc",
+  fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
+};
+
+const container = {
+  backgroundColor: "#ffffff",
+  margin: "0 auto",
+  padding: "40px 20px",
+  borderRadius: "8px",
+  maxWidth: "560px",
+};
+
+const h1 = {
+  color: "#1a1a1a",
+  fontSize: "24px",
+  fontWeight: "bold" as const,
+  margin: "0 0 20px",
+};
+
+const text = {
+  color: "#4a4a4a",
+  fontSize: "16px",
+  lineHeight: "26px",
+  margin: "0 0 16px",
+};
+
+const invoiceBox = {
+  backgroundColor: "#f8fafc",
+  borderRadius: "8px",
+  padding: "20px",
+  margin: "20px 0",
+};
+
+const invoiceLabel = {
+  color: "#6b7280",
+  fontSize: "14px",
+  padding: "4px 0",
+};
+
+const invoiceValue = {
+  color: "#1a1a1a",
+  fontSize: "14px",
+  textAlign: "right" as const,
+  padding: "4px 0",
+};
+
+const invoiceHr = {
+  borderColor: "#e5e7eb",
+  margin: "12px 0",
+};
+
+const hr = {
+  borderColor: "#e6ebf1",
+  margin: "24px 0",
+};
+
+const footer = {
+  color: "#8898aa",
+  fontSize: "12px",
+  lineHeight: "16px",
+};

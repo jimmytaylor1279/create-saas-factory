@@ -1,0 +1,7 @@
+{
+  "name": "landing",
+  "description": "Professional landing page with hero, features, pricing, and CTA",
+  "category": "frontend",
+  "order": 4,
+  "dependencies": ["core"]
+}

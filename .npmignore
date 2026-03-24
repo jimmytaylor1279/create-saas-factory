@@ -1,0 +1,9 @@
+src/
+*.spec.ts
+tsconfig.json
+tsup.config.ts
+logs/
+docs/
+build.sh
+pnpm-lock.yaml
+.gitignore

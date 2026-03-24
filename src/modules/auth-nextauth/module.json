@@ -1,0 +1,7 @@
+{
+  "name": "auth-nextauth",
+  "description": "Authentication with NextAuth v5 (Google + Credentials)",
+  "category": "auth",
+  "order": 2,
+  "dependencies": ["core", "db-postgres"]
+}

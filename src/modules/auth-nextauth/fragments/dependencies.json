@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "next-auth": "{{versions.next-auth}}",
+    "@auth/prisma-adapter": "{{versions.@auth/prisma-adapter}}",
+    "bcryptjs": "{{versions.bcryptjs}}",
+    "ioredis": "{{versions.ioredis}}"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "{{versions.@types/bcryptjs}}"
+  }
+}

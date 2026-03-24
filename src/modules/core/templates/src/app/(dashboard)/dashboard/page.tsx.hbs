@@ -1,0 +1,164 @@
+import { auth } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { CreditCard, Activity, Clock, User, CalendarDays } from "lucide-react";
+
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const session = await auth();
+  if (!session?.user) redirect("/login");
+
+  const userId = session.user.id;
+
+  // Fetch the current user's own data
+  const currentUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, name: true, email: true, createdAt: true, emailVerified: true },
+  });
+
+{{#ifModule "billing-stripe"}}
+  const [userPayments, userSubscription] = await Promise.all([
+    prisma.payment.aggregate({
+      where: { userId, status: "SUCCEEDED" },
+      _sum: { amount: true },
+      _count: true,
+    }),
+    prisma.subscription.findFirst({
+      where: { userId, status: "ACTIVE" },
+      include: { plan: true },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+
+  const totalSpent = userPayments._sum.amount || 0;
+  const paymentCount = userPayments._count || 0;
+
+  // Fetch recent payments for the current user
+  const recentPayments = await prisma.payment.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { id: true, amount: true, currency: true, status: true, description: true, createdAt: true },
+  });
+{{/ifModule}}
+
+  const stats = [
+    {
+      name: "Member Since",
+      value: currentUser?.createdAt
+        ? new Date(currentUser.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })
+        : "\u2014",
+      icon: CalendarDays,
+    },
+{{#ifModule "billing-stripe"}}
+    {
+      name: "Current Plan",
+      value: userSubscription?.plan?.name || "Free",
+      icon: User,
+    },
+    {
+      name: "Total Spent",
+      value: `$${(totalSpent / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+      icon: CreditCard,
+    },
+    {
+      name: "Payments",
+      value: paymentCount.toLocaleString(),
+      icon: Activity,
+    },
+{{else}}
+    {
+      name: "Account Status",
+      value: "Active",
+      icon: Activity,
+    },
+{{/ifModule}}
+  ];
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">
+          Welcome back, {session.user.name || "User"}
+        </h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Here&apos;s an overview of your {{projectName}} account.
+        </p>
+      </div>
+
+      {/* Stats grid */}
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat) => (
+          <div
+            key={stat.name}
+            className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-gray-500">{stat.name}</p>
+              <stat.icon className="h-5 w-5 text-gray-400" />
+            </div>
+            <p className="mt-2 text-3xl font-bold text-gray-900">{stat.value}</p>
+          </div>
+        ))}
+      </div>
+
+{{#ifModule "billing-stripe"}}
+      {/* Recent Payments */}
+      <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          <span className="flex items-center gap-2">
+            <Clock className="h-5 w-5 text-gray-400" />
+            Recent Payments
+          </span>
+        </h2>
+        <div className="space-y-3">
+          {recentPayments.map((payment) => (
+            <div
+              key={payment.id}
+              className="flex items-center justify-between rounded-lg border border-gray-100 px-4 py-3"
+            >
+              <div>
+                <p className="text-sm font-medium text-gray-900">
+                  {payment.description || "Payment"}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {payment.status === "SUCCEEDED" ? "Paid" : payment.status === "FAILED" ? "Failed" : payment.status}
+                  {" \u2014 "}${(payment.amount / 100).toFixed(2)} {payment.currency.toUpperCase()}
+                </p>
+              </div>
+              <time className="text-xs text-gray-400">
+                {new Date(payment.createdAt).toLocaleString()}
+              </time>
+            </div>
+          ))}
+          {recentPayments.length === 0 && (
+            <p className="text-sm text-gray-500">No payments yet.</p>
+          )}
+        </div>
+      </div>
+{{else}}
+      {/* Recent Activity */}
+      <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          <span className="flex items-center gap-2">
+            <Clock className="h-5 w-5 text-gray-400" />
+            Account Info
+          </span>
+        </h2>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between rounded-lg border border-gray-100 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-gray-900">Account created</p>
+              <p className="text-xs text-gray-500">{currentUser?.email}</p>
+            </div>
+            <time className="text-xs text-gray-400">
+              {currentUser?.createdAt ? new Date(currentUser.createdAt).toLocaleString() : "\u2014"}
+            </time>
+          </div>
+        </div>
+      </div>
+{{/ifModule}}
+    </div>
+  );
+}

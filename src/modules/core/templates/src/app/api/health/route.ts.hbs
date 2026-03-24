@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server";
+{{#ifModule "db-postgres"}}
+import { prisma } from "@/lib/prisma";
+{{/ifModule}}
+
+interface HealthCheck {
+  name: string;
+  status: "ok" | "error";
+  message?: string;
+}
+
+export async function GET() {
+  const checks: HealthCheck[] = [];
+  let status: "ok" | "degraded" = "ok";
+
+{{#ifModule "db-postgres"}}
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    checks.push({ name: "database", status: "ok" });
+  } catch (err) {
+    status = "degraded";
+    checks.push({
+      name: "database",
+      status: "error",
+      message: err instanceof Error ? err.message : "Unknown database error",
+    });
+  }
+{{/ifModule}}
+
+  const body = {
+    status,
+    timestamp: new Date().toISOString(),
+    version: process.env.npm_package_version ?? "0.0.0",
+    checks,
+  };
+
+  return NextResponse.json(body, { status: status === "ok" ? 200 : 503 });
+}

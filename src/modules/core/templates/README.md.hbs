@@ -1,0 +1,262 @@
+# {{projectName}}
+
+{{ai.readme.description}}
+
+## Tech Stack
+
+- **Framework:** Next.js 15 (App Router)
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS + shadcn/ui
+{{#ifModule "db-postgres"}}
+- **Database:** PostgreSQL 16 + Prisma ORM
+{{/ifModule}}
+{{#ifModule "auth-nextauth"}}
+- **Auth:** NextAuth.js v5 (credentials + optional Google OAuth)
+{{/ifModule}}
+{{#ifModule "billing-stripe"}}
+- **Billing:** Stripe (subscriptions + webhooks)
+{{/ifModule}}
+{{#ifModule "email"}}
+- **Email:** Resend (transactional email)
+{{/ifModule}}
+{{#ifModule "devops-docker"}}
+- **Infrastructure:** Docker + Docker Compose
+{{/ifModule}}
+{{#ifModule "devops-ci"}}
+- **CI/CD:** GitHub Actions + GitHub Container Registry
+{{/ifModule}}
+{{#ifModule "testing"}}
+- **Testing:** Vitest + React Testing Library
+{{/ifModule}}
+
+## Prerequisites
+
+- [Node.js](https://nodejs.org/) 20+
+- [pnpm](https://pnpm.io/) 9+
+{{#ifModule "devops-docker"}}
+- [Docker](https://www.docker.com/) and Docker Compose
+{{/ifModule}}
+{{#ifModule "billing-stripe"}}
+- [Stripe CLI](https://stripe.com/docs/stripe-cli) (for webhook testing)
+{{/ifModule}}
+
+## Quick Start
+
+```bash
+# 1. Clone the repository
+git clone <your-repo-url> {{projectSlug}}
+cd {{projectSlug}}
+
+# 2. Install dependencies
+pnpm install
+
+# 3. Set up environment variables
+cp .env.example .env
+# Edit .env with your actual keys (see Environment Variables below)
+
+{{#ifModule "devops-docker"}}
+# 4. Start infrastructure (PostgreSQL + Redis)
+docker compose up -d postgres redis
+{{else}}
+# 4. Start PostgreSQL and Redis (managed externally)
+# Example: local services, cloud dev DB, or hosted Redis
+{{/ifModule}}
+
+{{#ifModule "db-postgres"}}
+# 5. Set up the database
+pnpm db:push
+pnpm db:seed
+
+# 6. Start the dev server
+pnpm dev
+{{else}}
+# 5. Start the dev server
+pnpm dev
+{{/ifModule}}
+```
+
+Open [http://localhost:3000](http://localhost:3000) to see the app.
+
+## Setup Notes
+
+{{#each ai.readme.setupNotes}}
+- {{this}}
+{{/each}}
+
+## Project Structure
+
+```
+{{projectSlug}}/
+├── src/
+│   ├── app/                  # Next.js App Router pages & API routes
+│   │   ├── (dashboard)/      # Authenticated dashboard pages
+│   │   ├── api/
+│   │   │   ├── health/       # Health check endpoint
+│   │   │   ├── docs/         # API documentation
+│   │   │   ├── user/         # User profile endpoints
+{{#ifModule "auth-nextauth"}}
+│   │   │   ├── auth/         # NextAuth API routes
+{{/ifModule}}
+{{#ifModule "billing-stripe"}}
+│   │   │   ├── billing/      # Stripe checkout & portal
+│   │   │   └── billing/      # Stripe billing & webhook
+{{/ifModule}}
+│   │   └── ...
+│   ├── lib/                  # Shared utilities (rate-limit, CSRF, etc.)
+│   ├── components/           # React components
+│   └── styles/               # Global CSS
+{{#ifModule "db-postgres"}}
+├── prisma/
+│   └── schema.prisma         # Database schema
+{{/ifModule}}
+{{#ifModule "email"}}
+├── emails/                   # Email templates (React Email)
+{{/ifModule}}
+{{#ifModule "testing"}}
+├── __tests__/                # Test files
+{{/ifModule}}
+{{#ifModule "devops-docker"}}
+├── docker-compose.yml        # Local development services
+├── Dockerfile                # Production container
+{{/ifModule}}
+{{#ifModule "devops-ci"}}
+├── .github/workflows/        # CI/CD pipeline
+{{/ifModule}}
+└── .env.example              # Environment variable template
+```
+
+## Available API Routes
+
+| Route | Method | Description |
+|-------|--------|-------------|
+| `/api/health` | GET | Health check |
+| `/api/docs` | GET | API documentation |
+| `/api/user/profile` | PATCH | User profile management |
+{{#ifModule "auth-nextauth"}}
+| `/api/auth/*` | * | NextAuth.js authentication |
+{{/ifModule}}
+{{#ifModule "billing-stripe"}}
+| `/api/billing/checkout` | POST | Create Stripe checkout session |
+| `/api/billing/portal` | POST | Create Stripe billing portal |
+| `/api/billing/webhook` | POST | Stripe webhook handler |
+{{/ifModule}}
+{{#each ai.readme.apiRouteDescriptions}}
+| `{{route}}` | {{method}} | {{description}} |
+{{/each}}
+
+{{#ifModule "auth-nextauth"}}
+## Authentication
+
+This project uses NextAuth.js v5 with Google OAuth. To set up:
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+2. Create an OAuth 2.0 Client ID
+3. Add `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI
+4. Copy the Client ID and Client Secret to your `.env` file
+
+{{/ifModule}}
+{{#ifModule "billing-stripe"}}
+## Billing & Subscriptions
+
+Stripe handles subscription billing. To set up:
+
+1. Get your API keys from the [Stripe Dashboard](https://dashboard.stripe.com/apikeys)
+2. Install the [Stripe CLI](https://stripe.com/docs/stripe-cli) for local webhook testing
+3. Run `stripe listen --forward-to localhost:3000/api/billing/webhook` to forward webhooks locally
+4. Copy the webhook signing secret to `STRIPE_WEBHOOK_SECRET` in `.env`
+5. Create Stripe Products/Prices and set `STRIPE_PRICE_ID_STARTER`, `STRIPE_PRICE_ID_PRO`, and `STRIPE_PRICE_ID_ENTERPRISE`
+
+{{/ifModule}}
+{{#ifModule "email"}}
+## Transactional Email
+
+Email is powered by [Resend](https://resend.com). To set up:
+
+1. Create an account at [resend.com](https://resend.com)
+2. Add and verify your sending domain
+3. Generate an API key and add it to `.env`
+
+{{/ifModule}}
+{{#ifModule "admin"}}
+## Admin Dashboard
+
+The admin panel is available at `/admin` for users with the `ADMIN` role. Features include:
+
+- User management (view, edit roles, disable accounts)
+- System health monitoring
+- Application metrics and analytics
+
+{{/ifModule}}
+## Deployment
+
+### Vercel (Recommended)
+
+1. Push your repo to GitHub.
+2. Import the repo in [Vercel](https://vercel.com/new).
+3. Set all required environment variables from `.env.example` in the Vercel project settings.
+4. Deploy.
+
+The generated `vercel.json` provides sane defaults for Next.js builds and links key secrets through Vercel's encrypted environment variables.
+
+{{#ifModule "devops-docker"}}
+### Docker
+
+Build and run the production container:
+
+```bash
+# Build the image
+docker build -t {{projectSlug}} .
+
+# Run with Docker Compose (includes PostgreSQL + Redis)
+docker compose up -d
+```
+{{/ifModule}}
+
+{{#ifModule "devops-ci"}}
+### GitHub Actions
+
+CI runs automatically on pull requests and pushes to `main`.
+{{#ifModule "devops-docker"}}
+When `devops-docker` is enabled, the pipeline also builds and publishes a Docker image to GitHub Container Registry.
+
+```bash
+docker pull ghcr.io/<your-org>/{{projectSlug}}:latest
+```
+{{/ifModule}}
+
+{{/ifModule}}
+## Environment Variables
+
+Copy `.env.example` to `.env` and configure each variable. See the comments in `.env.example` for documentation on every setting.
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `NODE_ENV` | Yes | `development`, `production`, or `test` |
+| `NEXT_PUBLIC_APP_URL` | Yes | Public URL of the application |
+| `REDIS_URL` | Yes | Redis connection string |
+{{#ifModule "db-postgres"}}
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+{{/ifModule}}
+{{#ifModule "auth-nextauth"}}
+| `NEXTAUTH_URL` | Yes | Base URL for auth callbacks |
+| `NEXTAUTH_SECRET` | Yes | JWT encryption secret |
+| `GOOGLE_CLIENT_ID` | No | Google OAuth client ID (optional, enables Google login) |
+| `GOOGLE_CLIENT_SECRET` | No | Google OAuth client secret |
+| `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED` | No | Set to `true` to show Google login button |
+{{/ifModule}}
+{{#ifModule "billing-stripe"}}
+| `STRIPE_SECRET_KEY` | Yes | Stripe API secret key |
+| `STRIPE_PUBLISHABLE_KEY` | Yes | Stripe publishable key |
+| `STRIPE_WEBHOOK_SECRET` | Yes | Stripe webhook signing secret |
+| `STRIPE_PRICE_ID_STARTER` | Yes | Stripe Price ID for starter plan |
+| `STRIPE_PRICE_ID_PRO` | Yes | Stripe Price ID for pro plan |
+| `STRIPE_PRICE_ID_ENTERPRISE` | Yes | Stripe Price ID for enterprise plan |
+{{/ifModule}}
+{{#ifModule "email"}}
+| `RESEND_API_KEY` | Yes | Resend API key |
+| `RESEND_DOMAIN` | Yes | Verified sending domain |
+{{/ifModule}}
+
+## License
+
+Copyright (c) {{year}} {{projectName}}. All rights reserved.

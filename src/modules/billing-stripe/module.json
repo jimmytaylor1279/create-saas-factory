@@ -1,0 +1,7 @@
+{
+  "name": "billing-stripe",
+  "description": "Stripe billing with subscriptions, checkout, and webhooks",
+  "category": "billing",
+  "order": 3,
+  "dependencies": ["core", "db-postgres", "auth-nextauth"]
+}

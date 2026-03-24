@@ -1,0 +1,7 @@
+{
+  "name": "testing",
+  "description": "Testing setup with Vitest and Playwright",
+  "category": "testing",
+  "order": 9,
+  "dependencies": ["core"]
+}

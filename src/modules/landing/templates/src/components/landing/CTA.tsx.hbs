@@ -1,0 +1,34 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+
+export function CTA() {
+  return (
+    <section className="bg-white py-24 sm:py-32">
+      <div className="mx-auto max-w-7xl px-6 lg:px-8">
+        <div className="mx-auto max-w-2xl rounded-3xl bg-primary-600 px-8 py-16 text-center shadow-2xl shadow-primary-600/25 sm:px-16">
+          <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            {{ai.landing.cta.headline}}
+          </h2>
+          <p className="mt-4 text-lg text-primary-100">
+            {{ai.landing.cta.subheadline}}
+          </p>
+          <div className="mt-10 flex items-center justify-center gap-x-4">
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-primary-600 shadow-lg hover:bg-primary-50 transition-colors"
+            >
+              {{ai.landing.cta.buttonText}}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="#pricing"
+              className="text-sm font-semibold text-white hover:text-primary-100"
+            >
+              View pricing <span aria-hidden="true">&rarr;</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

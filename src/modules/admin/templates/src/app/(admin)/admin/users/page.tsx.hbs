@@ -1,0 +1,125 @@
+import { auth } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminUsersPage() {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "ADMIN") {
+    redirect("/dashboard");
+  }
+
+  const users = await prisma.user.findMany({
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      emailVerified: true,
+      createdAt: true,
+      image: true,
+{{#ifModule "billing-stripe"}}
+      stripeCustomerId: true,
+      subscriptions: {
+        where: { status: "ACTIVE" },
+        include: { plan: true },
+        take: 1,
+      },
+{{/ifModule}}
+    },
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Users</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            {users.length} total users
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-white shadow-sm ring-1 ring-gray-200 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left font-medium text-gray-500">
+                  User
+                </th>
+                <th className="px-6 py-3 text-left font-medium text-gray-500">
+                  Role
+                </th>
+                <th className="px-6 py-3 text-left font-medium text-gray-500">
+                  Status
+                </th>
+{{#ifModule "billing-stripe"}}
+                <th className="px-6 py-3 text-left font-medium text-gray-500">
+                  Plan
+                </th>
+{{/ifModule}}
+                <th className="px-6 py-3 text-left font-medium text-gray-500">
+                  Joined
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {users.map((user) => (
+                <tr key={user.id} className="hover:bg-gray-50">
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="h-8 w-8 rounded-full bg-primary-100 flex items-center justify-center">
+                        <span className="text-xs font-semibold text-primary-700">
+                          {(user.name || user.email)?.[0]?.toUpperCase()}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="font-medium text-gray-900">
+                          {user.name || "No name"}
+                        </p>
+                        <p className="text-xs text-gray-500">{user.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        user.role === "ADMIN"
+                          ? "bg-purple-100 text-purple-700"
+                          : "bg-gray-100 text-gray-700"
+                      }`}
+                    >
+                      {user.role}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        user.emailVerified
+                          ? "bg-green-100 text-green-700"
+                          : "bg-yellow-100 text-yellow-700"
+                      }`}
+                    >
+                      {user.emailVerified ? "Verified" : "Pending"}
+                    </span>
+                  </td>
+{{#ifModule "billing-stripe"}}
+                  <td className="px-6 py-4 text-gray-600">
+                    {user.subscriptions?.[0]?.plan?.name || "Free"}
+                  </td>
+{{/ifModule}}
+                  <td className="px-6 py-4 text-gray-500">
+                    {new Date(user.createdAt).toLocaleDateString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

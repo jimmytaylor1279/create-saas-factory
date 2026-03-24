@@ -1,0 +1,273 @@
+import { NextResponse } from "next/server";
+import { getStripe } from "@/lib/stripe";
+import { prisma } from "@/lib/prisma";
+{{#ifModule "email"}}
+import { sendEmail } from "@/lib/email";
+import InvoiceEmail from "@/emails/invoice";
+{{/ifModule}}
+import type Stripe from "stripe";
+
+// IMPORTANT: Use request.text() for raw body — Stripe needs the raw body for signature verification
+export async function POST(request: Request) {
+  const body = await request.text();
+  const signature = request.headers.get("stripe-signature");
+
+  if (!signature) {
+    return NextResponse.json(
+      { error: "Missing Stripe signature" },
+      { status: 400 }
+    );
+  }
+
+  let event: Stripe.Event;
+
+  try {
+    event = getStripe().webhooks.constructEvent(
+      body,
+      signature,
+      process.env.STRIPE_WEBHOOK_SECRET!
+    );
+  } catch (err) {
+    console.error("Webhook signature verification failed:", err);
+    return NextResponse.json(
+      { error: "Invalid signature" },
+      { status: 400 }
+    );
+  }
+
+  // Global idempotency check: atomically insert event ID to prevent duplicate processing.
+  // Uses a unique primary key constraint to eliminate TOCTOU races.
+  try {
+    await prisma.stripeEvent.create({
+      data: { id: event.id, type: event.type },
+    });
+  } catch (error: unknown) {
+    // P2002 = unique constraint violation → event already processed
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code: string }).code === "P2002"
+    ) {
+      return NextResponse.json({ received: true, duplicate: true });
+    }
+    // For any other DB error, log but still try to process
+    console.error("Error recording stripe event:", error);
+  }
+
+  // Process the event — always return 200 to Stripe to prevent retry storms.
+  // Errors are logged but not surfaced as HTTP failures.
+  try {
+    switch (event.type) {
+      case "checkout.session.completed": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        await handleCheckoutCompleted(session, event.id);
+        break;
+      }
+      case "customer.subscription.created":
+      case "customer.subscription.updated": {
+        const subscription = event.data.object as Stripe.Subscription;
+        await handleSubscriptionUpdated(subscription);
+        break;
+      }
+      case "customer.subscription.deleted": {
+        const subscription = event.data.object as Stripe.Subscription;
+        await handleSubscriptionDeleted(subscription);
+        break;
+      }
+      case "invoice.payment_succeeded": {
+        const invoice = event.data.object as Stripe.Invoice;
+        await handlePaymentSucceeded(invoice, event.id);
+        break;
+      }
+      case "invoice.payment_failed": {
+        const invoice = event.data.object as Stripe.Invoice;
+        await handlePaymentFailed(invoice, event.id);
+        break;
+      }
+      default:
+        console.log(`Unhandled event type: ${event.type}`);
+    }
+  } catch (error) {
+    // Log the error but always return 200 to prevent Stripe retry storms
+    console.error(`Error handling ${event.type} (event ${event.id}):`, error);
+  }
+
+  return NextResponse.json({ received: true });
+}
+
+async function handleCheckoutCompleted(session: Stripe.Checkout.Session, eventId: string) {
+  const userId = session.metadata?.userId;
+  if (!userId) return;
+
+  // Handle one-time payment
+  if (session.mode === "payment") {
+    await handleOneTimePayment(session, userId, eventId);
+    return;
+  }
+
+  // Handle subscription checkout
+  if (!session.subscription) return;
+
+  const subscription = await getStripe().subscriptions.retrieve(
+    session.subscription as string
+  );
+  const priceId = subscription.items.data[0]?.price.id;
+
+  // Find matching plan
+  const plan = await prisma.plan.findUnique({
+    where: { stripePriceId: priceId },
+  });
+
+  if (!plan) {
+    console.error(`No plan found for price: ${priceId}`);
+    return;
+  }
+
+  // Use upsert to handle potential duplicate checkout events atomically
+  await prisma.subscription.upsert({
+    where: { stripeSubscriptionId: subscription.id },
+    create: {
+      userId,
+      planId: plan.id,
+      stripeSubscriptionId: subscription.id,
+      status: "ACTIVE",
+      currentPeriodStart: new Date(subscription.current_period_start * 1000),
+      currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+    },
+    update: {
+      status: "ACTIVE",
+      planId: plan.id,
+      currentPeriodStart: new Date(subscription.current_period_start * 1000),
+      currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+    },
+  });
+}
+
+async function handleOneTimePayment(
+  session: Stripe.Checkout.Session,
+  userId: string,
+  eventId: string
+) {
+  const lineItems = await getStripe().checkout.sessions.listLineItems(session.id);
+  const item = lineItems.data[0];
+
+  // Use a transaction to atomically create purchase and payment records
+  await prisma.$transaction([
+    prisma.purchase.create({
+      data: {
+        userId,
+        stripePaymentIntentId: session.payment_intent as string,
+        stripeProductId: item?.price?.product as string || "",
+        productName: item?.description || "One-time purchase",
+        amount: session.amount_total || 0,
+        currency: session.currency || "usd",
+        status: "COMPLETED",
+      },
+    }),
+    prisma.payment.create({
+      data: {
+        userId,
+        stripePaymentId: session.payment_intent as string || session.id,
+        stripeEventId: eventId,
+        amount: session.amount_total || 0,
+        currency: session.currency || "usd",
+        status: "SUCCEEDED",
+        description: item?.description || "One-time purchase",
+      },
+    }),
+  ]);
+}
+
+async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
+  const statusMap: Record<string, string> = {
+    active: "ACTIVE",
+    canceled: "CANCELED",
+    past_due: "PAST_DUE",
+    incomplete: "INCOMPLETE",
+    trialing: "TRIALING",
+  };
+
+  await prisma.subscription.updateMany({
+    where: { stripeSubscriptionId: subscription.id },
+    data: {
+      status: (statusMap[subscription.status] || "ACTIVE") as "ACTIVE" | "CANCELED" | "PAST_DUE" | "INCOMPLETE" | "TRIALING",
+      currentPeriodStart: new Date(subscription.current_period_start * 1000),
+      currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+      cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    },
+  });
+}
+
+async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
+  await prisma.subscription.updateMany({
+    where: { stripeSubscriptionId: subscription.id },
+    data: { status: "CANCELED" },
+  });
+}
+
+async function handlePaymentSucceeded(invoice: Stripe.Invoice, eventId: string) {
+  if (!invoice.customer) return;
+
+  const user = await prisma.user.findFirst({
+    where: { stripeCustomerId: invoice.customer as string },
+  });
+
+  if (!user) return;
+
+  await prisma.payment.create({
+    data: {
+      userId: user.id,
+      stripePaymentId: invoice.payment_intent as string || invoice.id,
+      stripeEventId: eventId,
+      amount: invoice.amount_paid,
+      currency: invoice.currency,
+      status: "SUCCEEDED",
+      description: invoice.description || `Invoice ${invoice.number}`,
+    },
+  });
+
+  {{#ifModule "email"}}
+  // Send invoice email (non-blocking)
+  if (user.email) {
+    const amountFormatted = `$${(invoice.amount_paid / 100).toFixed(2)}`;
+    sendEmail({
+      to: user.email,
+      subject: `Invoice ${invoice.number || "receipt"} - Payment received`,
+      react: InvoiceEmail({
+        name: user.name || "there",
+        invoiceNumber: invoice.number || invoice.id,
+        amount: amountFormatted,
+        date: new Date(invoice.created * 1000).toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        }),
+        planName: invoice.lines?.data?.[0]?.description || "Subscription",
+      }),
+    }).catch((err) => console.error("Failed to send invoice email:", err));
+  }
+  {{/ifModule}}
+}
+
+async function handlePaymentFailed(invoice: Stripe.Invoice, eventId: string) {
+  if (!invoice.customer) return;
+
+  const user = await prisma.user.findFirst({
+    where: { stripeCustomerId: invoice.customer as string },
+  });
+
+  if (!user) return;
+
+  await prisma.payment.create({
+    data: {
+      userId: user.id,
+      stripePaymentId: invoice.payment_intent as string || invoice.id,
+      stripeEventId: eventId,
+      amount: invoice.amount_due,
+      currency: invoice.currency,
+      status: "FAILED",
+      description: `Failed: ${invoice.description || `Invoice ${invoice.number}`}`,
+    },
+  });
+}

@@ -1,0 +1,7 @@
+{
+  "name": "devops-ci",
+  "description": "GitHub Actions CI/CD pipeline",
+  "category": "devops",
+  "order": 8,
+  "dependencies": ["core"]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "{{projectSlug}}",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "{{versions.next}}",
+    "react": "{{versions.react}}",
+    "react-dom": "{{lookup versions "react-dom"}}",
+    "clsx": "{{versions.clsx}}",
+    "lucide-react": "{{lookup versions "lucide-react"}}",
+    "zod": "{{versions.zod}}"
+  },
+  "devDependencies": {
+    "typescript": "{{versions.typescript}}",
+    "@types/react": "{{lookup versions "@types/react"}}",
+    "@types/react-dom": "{{lookup versions "@types/react-dom"}}",
+    "@types/node": "{{lookup versions "@types/node"}}",
+    "@eslint/eslintrc": "{{lookup versions "@eslint/eslintrc"}}",
+    "eslint": "{{versions.eslint}}",
+    "eslint-config-next": "{{lookup versions "eslint-config-next"}}",
+    "tailwindcss": "{{versions.tailwindcss}}",
+    "@tailwindcss/postcss": "{{lookup versions "@tailwindcss/postcss"}}",
+    "postcss": "{{versions.postcss}}"
+  }
+}

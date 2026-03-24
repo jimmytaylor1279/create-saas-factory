@@ -1,0 +1,106 @@
+import {
+  Body,
+  Container,
+  Head,
+  Heading,
+  Hr,
+  Html,
+  Link,
+  Preview,
+  Section,
+  Text,
+} from "@react-email/components";
+
+interface WelcomeEmailProps {
+  name: string;
+  loginUrl?: string;
+}
+
+export default function WelcomeEmail({
+  name = "there",
+  loginUrl = "{{{{raw}}}}{{NEXT_PUBLIC_APP_URL}}{{{{/raw}}}}/login",
+}: WelcomeEmailProps) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Welcome to {{projectName}}</Preview>
+      <Body style={main}>
+        <Container style={container}>
+          <Heading style={h1}>Welcome to {{projectName}}!</Heading>
+          <Text style={text}>Hi {name},</Text>
+          <Text style={text}>
+            Thanks for signing up for {{projectName}}. We&apos;re excited to have you
+            on board!
+          </Text>
+          <Section style={buttonContainer}>
+            <Link style={button} href={loginUrl}>
+              Get Started
+            </Link>
+          </Section>
+          <Text style={text}>
+            If you have any questions, just reply to this email. We&apos;re always
+            happy to help.
+          </Text>
+          <Hr style={hr} />
+          <Text style={footer}>
+            &copy; {{year}} {{projectName}}. All rights reserved.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+const main = {
+  backgroundColor: "#f6f9fc",
+  fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
+};
+
+const container = {
+  backgroundColor: "#ffffff",
+  margin: "0 auto",
+  padding: "40px 20px",
+  borderRadius: "8px",
+  maxWidth: "560px",
+};
+
+const h1 = {
+  color: "#1a1a1a",
+  fontSize: "24px",
+  fontWeight: "bold" as const,
+  margin: "0 0 20px",
+};
+
+const text = {
+  color: "#4a4a4a",
+  fontSize: "16px",
+  lineHeight: "26px",
+  margin: "0 0 16px",
+};
+
+const buttonContainer = {
+  margin: "24px 0",
+};
+
+const button = {
+  backgroundColor: "#2563eb",
+  borderRadius: "8px",
+  color: "#fff",
+  fontSize: "16px",
+  fontWeight: "bold" as const,
+  textDecoration: "none",
+  textAlign: "center" as const,
+  display: "inline-block",
+  padding: "12px 24px",
+};
+
+const hr = {
+  borderColor: "#e6ebf1",
+  margin: "24px 0",
+};
+
+const footer = {
+  color: "#8898aa",
+  fontSize: "12px",
+  lineHeight: "16px",
+};

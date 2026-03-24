@@ -1,0 +1,231 @@
+import { auth } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { Users, CreditCard, UserPlus, Activity, DollarSign, Clock } from "lucide-react";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminOverviewPage() {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "ADMIN") {
+    redirect("/dashboard");
+  }
+
+  const [totalUsers, newUsersToday, recentSignups] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({
+      where: {
+        createdAt: {
+          gte: new Date(new Date().setHours(0, 0, 0, 0)),
+        },
+      },
+    }),
+    prisma.user.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, name: true, email: true, createdAt: true },
+    }),
+  ]);
+
+{{#ifModule "billing-stripe"}}
+  const [revenue, activeSubscriptions, canceledSubscriptions, pastDueSubscriptions] =
+    await Promise.all([
+      prisma.payment.aggregate({
+        where: { status: "SUCCEEDED" },
+        _sum: { amount: true },
+      }),
+      prisma.subscription.count({ where: { status: "ACTIVE" } }),
+      prisma.subscription.count({ where: { status: "CANCELED" } }),
+      prisma.subscription.count({ where: { status: "PAST_DUE" } }),
+    ]);
+
+  const totalRevenue = revenue._sum.amount || 0;
+{{/ifModule}}
+
+  const stats = [
+    {
+      name: "Total Users",
+      value: totalUsers.toLocaleString(),
+      icon: Users,
+      color: "bg-blue-50 text-blue-600",
+    },
+    {
+      name: "New Today",
+      value: newUsersToday.toLocaleString(),
+      icon: UserPlus,
+      color: "bg-green-50 text-green-600",
+    },
+    {
+      name: "Active Now",
+      value: "—",
+      icon: Activity,
+      color: "bg-purple-50 text-purple-600",
+    },
+{{#ifModule "billing-stripe"}}
+    {
+      name: "Revenue",
+      value: `$${(totalRevenue / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+      icon: DollarSign,
+      color: "bg-emerald-50 text-emerald-600",
+    },
+    {
+      name: "Active Subscriptions",
+      value: activeSubscriptions.toLocaleString(),
+      icon: CreditCard,
+      color: "bg-orange-50 text-orange-600",
+    },
+{{/ifModule}}
+  ];
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Admin Overview</h1>
+        <p className="mt-1 text-sm text-gray-500">
+          System-wide metrics and management for {{projectName}}
+        </p>
+      </div>
+
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat) => (
+          <div
+            key={stat.name}
+            className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-gray-500">{stat.name}</p>
+              <div className={`rounded-lg p-2 ${stat.color}`}>
+                <stat.icon className="h-5 w-5" />
+              </div>
+            </div>
+            <p className="mt-2 text-3xl font-bold text-gray-900">{stat.value}</p>
+          </div>
+        ))}
+      </div>
+
+{{#ifModule "billing-stripe"}}
+      {/* Subscription Status Breakdown */}
+      <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          Subscription Breakdown
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-lg bg-green-50 p-4">
+            <div className="h-3 w-3 rounded-full bg-green-500" />
+            <div>
+              <p className="text-sm text-gray-500">Active</p>
+              <p className="text-xl font-bold text-gray-900">{activeSubscriptions}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-lg bg-gray-50 p-4">
+            <div className="h-3 w-3 rounded-full bg-gray-400" />
+            <div>
+              <p className="text-sm text-gray-500">Canceled</p>
+              <p className="text-xl font-bold text-gray-900">{canceledSubscriptions}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-lg bg-red-50 p-4">
+            <div className="h-3 w-3 rounded-full bg-red-500" />
+            <div>
+              <p className="text-sm text-gray-500">Past Due</p>
+              <p className="text-xl font-bold text-gray-900">{pastDueSubscriptions}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+{{/ifModule}}
+
+      {/* Recent Activity */}
+      <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          <span className="flex items-center gap-2">
+            <Clock className="h-5 w-5 text-gray-400" />
+            Recent Activity
+          </span>
+        </h2>
+        <div className="space-y-3">
+          {recentSignups.map((user) => (
+            <div
+              key={user.id}
+              className="flex items-center justify-between rounded-lg border border-gray-100 px-4 py-3"
+            >
+              <div>
+                <p className="text-sm font-medium text-gray-900">
+                  {user.name || "Anonymous"} signed up
+                </p>
+                <p className="text-xs text-gray-500">{user.email}</p>
+              </div>
+              <time className="text-xs text-gray-400">
+                {new Date(user.createdAt).toLocaleString()}
+              </time>
+            </div>
+          ))}
+          {recentSignups.length === 0 && (
+            <p className="text-sm text-gray-500">No recent signups.</p>
+          )}
+        </div>
+      </div>
+
+      {/* Recent users table */}
+      <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          Recent Users
+        </h2>
+        <RecentUsersTable />
+      </div>
+    </div>
+  );
+}
+
+async function RecentUsersTable() {
+  const users = await prisma.user.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 10,
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      createdAt: true,
+    },
+  });
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-gray-200">
+            <th className="pb-3 text-left font-medium text-gray-500">Name</th>
+            <th className="pb-3 text-left font-medium text-gray-500">Email</th>
+            <th className="pb-3 text-left font-medium text-gray-500">Role</th>
+            <th className="pb-3 text-left font-medium text-gray-500">Joined</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {users.map((user) => (
+            <tr key={user.id} className="hover:bg-gray-50">
+              <td className="py-3 font-medium text-gray-900">
+                {user.name || "—"}
+              </td>
+              <td className="py-3 text-gray-600">{user.email}</td>
+              <td className="py-3">
+                <span
+                  className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    user.role === "ADMIN"
+                      ? "bg-purple-100 text-purple-700"
+                      : "bg-gray-100 text-gray-700"
+                  }`}
+                >
+                  {user.role}
+                </span>
+              </td>
+              <td className="py-3 text-gray-500">
+                {new Date(user.createdAt).toLocaleDateString()}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

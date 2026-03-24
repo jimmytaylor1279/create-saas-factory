@@ -1,0 +1,7 @@
+{
+  "name": "admin",
+  "description": "Admin dashboard with user management and metrics",
+  "category": "admin",
+  "order": 5,
+  "dependencies": ["core", "db-postgres", "auth-nextauth"]
+}

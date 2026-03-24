@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "resend": "{{versions.resend}}",
+    "@react-email/components": "{{versions.@react-email/components}}"
+  },
+  "devDependencies": {
+    "react-email": "{{versions.react-email}}"
+  },
+  "scripts": {
+    "email:dev": "email dev --port 3001"
+  }
+}

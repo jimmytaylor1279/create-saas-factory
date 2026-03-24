@@ -1,0 +1,7 @@
+{
+  "name": "core",
+  "description": "Next.js project skeleton with TypeScript and Tailwind CSS v4",
+  "category": "core",
+  "order": 0,
+  "dependencies": []
+}

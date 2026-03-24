@@ -1,0 +1,17 @@
+{
+  "dependencies": {
+    "@prisma/client": "{{versions.@prisma/client}}"
+  },
+  "devDependencies": {
+    "prisma": "{{versions.prisma}}"
+  },
+  "scripts": {
+    "db:push": "prisma db push",
+    "db:pull": "prisma db pull",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "prisma studio",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "postinstall": "prisma generate"
+  }
+}

@@ -1,0 +1,95 @@
+import { NextResponse } from "next/server";
+import { randomBytes } from "crypto";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+{{#ifModule "email"}}import { sendEmail } from "@/lib/email";{{/ifModule}}
+import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { validateCsrfToken } from "@/lib/csrf";
+{{#ifModule "email"}}import PasswordResetEmail from "@/emails/password-reset";{{/ifModule}}
+
+const forgotPasswordSchema = z.object({
+  email: z.string().email("Invalid email address"),
+});
+
+export async function POST(request: Request) {
+  try {
+    // CSRF protection
+    const csrfValid = await validateCsrfToken(request);
+    if (!csrfValid) {
+      return NextResponse.json(
+        { error: "Invalid CSRF token" },
+        { status: 403 }
+      );
+    }
+
+    // Rate limiting — tight to prevent abuse
+    const ip = getClientIp(request);
+    const { success } = await rateLimit(`forgot-password:${ip}`, {
+      limit: 3,
+      windowSeconds: 300,
+    });
+    if (!success) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 }
+      );
+    }
+
+    const body = await request.json();
+    const parsed = forgotPasswordSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.errors[0].message },
+        { status: 400 }
+      );
+    }
+
+    const { email } = parsed.data;
+
+    // Always return success to prevent email enumeration
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (user) {
+      // Generate a secure token
+      const resetToken = randomBytes(32).toString("hex");
+      const resetTokenExpiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { resetToken, resetTokenExpiry },
+      });
+
+      const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/reset-password?token=${resetToken}`;
+
+      {{#ifModule "email"}}
+      try {
+        await sendEmail({
+          to: email,
+          subject: "Reset your password",
+          react: PasswordResetEmail({
+            name: user.name || "there",
+            resetUrl,
+          }),
+        });
+      } catch (emailError) {
+        console.error("Failed to send password reset email:", emailError);
+        // Don't expose email sending failures to the user
+      }
+      {{/ifModule}}
+    }
+
+    // Always return the same response to prevent email enumeration
+    return NextResponse.json({
+      message: "If an account with that email exists, we sent a password reset link.",
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
+}

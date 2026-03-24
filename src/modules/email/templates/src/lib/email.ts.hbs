@@ -1,0 +1,46 @@
+import { Resend } from "resend";
+
+let _resend: Resend | null = null;
+
+function getResend(): Resend {
+  if (!_resend) {
+    if (!process.env.RESEND_API_KEY) {
+      throw new Error("RESEND_API_KEY is not set — emails cannot be sent");
+    }
+    _resend = new Resend(process.env.RESEND_API_KEY);
+  }
+  return _resend;
+}
+
+interface SendEmailOptions {
+  to: string | string[];
+  subject: string;
+  react: React.ReactElement;
+  from?: string;
+}
+
+export async function sendEmail({
+  to,
+  subject,
+  react,
+  from = `{{projectName}} <noreply@${process.env.RESEND_DOMAIN || "example.com"}>`,
+}: SendEmailOptions) {
+  try {
+    const { data, error } = await getResend().emails.send({
+      from,
+      to: Array.isArray(to) ? to : [to],
+      subject,
+      react,
+    });
+
+    if (error) {
+      console.error("Failed to send email:", error);
+      throw new Error(`Failed to send email: ${error.message}`);
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Email sending error:", error);
+    throw error;
+  }
+}

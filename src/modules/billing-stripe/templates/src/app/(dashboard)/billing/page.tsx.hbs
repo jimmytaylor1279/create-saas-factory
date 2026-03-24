@@ -1,0 +1,136 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { CreditCard, ExternalLink } from "lucide-react";
+import { useCsrfToken } from "@/hooks/use-csrf-token";
+
+interface Plan {
+  id: string;
+  name: string;
+  price: number;
+  interval: string;
+  features: string[];
+  stripePriceId: string;
+}
+
+export default function BillingPage() {
+  const csrfToken = useCsrfToken();
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/billing/plans")
+      .then((res) => res.json())
+      .then((data) => setPlans(data.plans || []))
+      .catch(console.error);
+  }, []);
+
+  async function handleCheckout(priceId: string) {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken },
+        body: JSON.stringify({ priceId }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch (error) {
+      console.error("Checkout error:", error);
+    }
+    setLoading(false);
+  }
+
+  async function handlePortal() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/billing/portal", {
+        method: "POST",
+        headers: { "x-csrf-token": csrfToken },
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch (error) {
+      console.error("Portal error:", error);
+    }
+    setLoading(false);
+  }
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Billing</h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Manage your subscription and billing details
+        </p>
+      </div>
+
+      {/* Manage existing subscription */}
+      <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+        <div className="flex items-center gap-3 mb-4">
+          <CreditCard className="h-5 w-5 text-gray-400" />
+          <h2 className="text-lg font-semibold text-gray-900">
+            Current Subscription
+          </h2>
+        </div>
+        <p className="text-sm text-gray-600 mb-4">
+          Manage your subscription, update payment methods, or view invoices through the Stripe customer portal.
+        </p>
+        <button
+          onClick={handlePortal}
+          disabled={loading}
+          className="inline-flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+        >
+          <ExternalLink className="h-4 w-4" />
+          Manage Subscription
+        </button>
+      </div>
+
+      {/* Plan selection */}
+      <div>
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          Available Plans
+        </h2>
+        <div className="grid gap-6 md:grid-cols-3">
+          {plans.map((plan) => (
+            <div
+              key={plan.id}
+              className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200"
+            >
+              <h3 className="text-lg font-semibold text-gray-900">
+                {plan.name}
+              </h3>
+              <p className="mt-2 text-3xl font-bold text-gray-900">
+                ${(plan.price / 100).toFixed(2)}
+                <span className="text-sm font-normal text-gray-500">
+                  /{plan.interval}
+                </span>
+              </p>
+              <ul className="mt-4 space-y-2">
+                {plan.features.map((feature, i) => (
+                  <li key={i} className="flex items-center gap-2 text-sm text-gray-600">
+                    <svg className="h-4 w-4 text-green-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <button
+                onClick={() => handleCheckout(plan.stripePriceId)}
+                disabled={loading}
+                className="mt-6 w-full rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
+              >
+                Subscribe
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

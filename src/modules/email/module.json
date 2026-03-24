@@ -1,0 +1,7 @@
+{
+  "name": "email",
+  "description": "Email templates with React Email and Resend",
+  "category": "email",
+  "order": 6,
+  "dependencies": ["core"]
+}

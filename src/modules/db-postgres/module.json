@@ -1,0 +1,7 @@
+{
+  "name": "db-postgres",
+  "description": "PostgreSQL database with Prisma ORM",
+  "category": "database",
+  "order": 1,
+  "dependencies": ["core"]
+}

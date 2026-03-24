@@ -1,0 +1,78 @@
+import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import { PrismaAdapter } from "@auth/prisma-adapter";
+import { prisma } from "@/lib/prisma";
+import { compare } from "bcryptjs";
+import { z } from "zod";
+import { authConfig } from "./auth.config";
+import { rateLimit } from "@/lib/rate-limit";
+
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+});
+
+export const { handlers, signIn, signOut, auth } = NextAuth({
+  ...authConfig,
+  adapter: PrismaAdapter(prisma),
+  providers: [
+    ...authConfig.providers,
+    Credentials({
+      name: "credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials, request) {
+        // Rate limit login attempts: 5 per IP per 15 minutes
+        const forwarded = request?.headers?.get?.("x-forwarded-for");
+        const ip = forwarded ? forwarded.split(",")[0].trim() : "127.0.0.1";
+        const { success } = await rateLimit(`login:${ip}`, {
+          limit: 5,
+          windowSeconds: 900,
+        });
+        if (!success) return null;
+
+        const parsed = loginSchema.safeParse(credentials);
+        if (!parsed.success) return null;
+
+        const user = await prisma.user.findUnique({
+          where: { email: parsed.data.email },
+        });
+
+        if (!user || !user.password) return null;
+
+        const isValid = await compare(parsed.data.password, user.password);
+        if (!isValid) return null;
+
+        // Require email verification before allowing login
+        if (!user.emailVerified) {
+          throw new Error("Please verify your email before signing in.");
+        }
+
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          image: user.image,
+        };
+      },
+    }),
+  ],
+});
+
+declare module "next-auth" {
+  interface Session {
+    user: {
+      id: string;
+      role: string;
+      name?: string | null;
+      email?: string | null;
+      image?: string | null;
+    };
+  }
+  interface JWT {
+    id: string;
+    role: string;
+  }
+}

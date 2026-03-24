@@ -1,0 +1,129 @@
+import {
+  BarChart3,
+  Bell,
+  Briefcase,
+  Camera,
+  Calendar,
+  Clock,
+  Code,
+  Coffee,
+  CreditCard,
+  FileText,
+  Gift,
+  Globe,
+  Heart,
+  Home,
+  Key,
+  Layers,
+  Lock,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Music,
+  Package,
+  Phone,
+  Search,
+  Settings,
+  Shield,
+  ShoppingCart,
+  Star,
+  Target,
+  Truck,
+  Users,
+  Video,
+  Wallet,
+  Zap,
+} from "lucide-react";
+
+const iconMap = {
+  BarChart3,
+  Bell,
+  Briefcase,
+  Camera,
+  Calendar,
+  Clock,
+  Code,
+  Coffee,
+  CreditCard,
+  FileText,
+  Gift,
+  Globe,
+  Heart,
+  Home,
+  Key,
+  Layers,
+  Lock,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Music,
+  Package,
+  Phone,
+  Search,
+  Settings,
+  Shield,
+  ShoppingCart,
+  Star,
+  Target,
+  Truck,
+  Users,
+  Video,
+  Wallet,
+  Zap,
+} as const;
+
+const features = [
+  {{#each ai.landing.features}}
+  {
+    name: "{{name}}",
+    description: "{{description}}",
+    iconName: "{{iconName}}",
+  },
+  {{/each}}
+];
+
+export function Features() {
+  return (
+    <section id="features" className="bg-white py-24 sm:py-32">
+      <div className="mx-auto max-w-7xl px-6 lg:px-8">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-sm font-semibold uppercase tracking-widest text-primary-600">
+            Everything you need
+          </p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
+            Powerful features for modern SaaS
+          </h2>
+          <p className="mt-4 text-lg text-gray-600">
+            Everything you need to build, launch, and scale your {{projectName}} platform.
+          </p>
+        </div>
+
+        <div className="mx-auto mt-16 max-w-5xl">
+          <dl className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((feature) => {
+              const Icon = iconMap[feature.iconName as keyof typeof iconMap] ?? Zap;
+              return (
+                <div
+                  key={feature.name}
+                  className="group rounded-2xl bg-gray-50 p-8 transition-all hover:bg-primary-50 hover:shadow-md"
+                >
+                  <dt className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-600 text-white group-hover:bg-primary-700">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <span className="text-base font-semibold text-gray-900">
+                      {feature.name}
+                    </span>
+                  </dt>
+                  <dd className="mt-3 text-sm leading-6 text-gray-600">
+                    {feature.description}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+      </div>
+    </section>
+  );
+}

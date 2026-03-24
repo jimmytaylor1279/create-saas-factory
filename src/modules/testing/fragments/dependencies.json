@@ -1,0 +1,16 @@
+{
+  "devDependencies": {
+    "vitest": "{{versions.vitest}}",
+    "@vitejs/plugin-react": "{{versions.@vitejs/plugin-react}}",
+    "@testing-library/react": "{{versions.@testing-library/react}}",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@playwright/test": "{{versions.@playwright/test}}",
+    "tsx": "^4.19.2"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test"
+  }
+}

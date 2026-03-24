@@ -1,0 +1,7 @@
+{
+  "name": "devops-docker",
+  "description": "Docker and Docker Compose setup for development and production",
+  "category": "devops",
+  "order": 7,
+  "dependencies": ["core", "db-postgres"]
+}
